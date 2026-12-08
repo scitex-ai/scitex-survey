@@ -1,0 +1,54 @@
+# SciTeX Survey
+
+A local Python toolkit for validating survey responses and tracing each
+tabulated answer to a CSV row or a region on the source PDF.
+
+## Quick start
+
+```bash
+pip install 'scitex-survey[all]'
+scitex-survey validate survey.yaml --csv responses.csv
+scitex-survey summarize survey.yaml follow_up --csv responses.csv
+scitex-survey summarize survey.yaml follow_up --pdf completed.pdf --response-id paper-001
+python -m scitex_survey._mcp --help
+```
+
+The CSV format is UTF-8 with a unique `response_id` and a column for each question.
+Use `|` between selections or ranked choices, and leave missing answers empty.
+The YAML schema identifies a survey and version and defines single, multiple,
+numeric and rank questions. An optional `enabled_if` tests a code on an earlier
+question. Quote YAML codes and the version to preserve their string forms.
+
+Fixed-layout PDF support reads single/multiple-choice boxes in
+`[page, x0, y0, x1, y1]` regions, with one-based pages and bottom-left PDF points.
+It classifies interior ink as marked, blank or ambiguous. The reference reader
+uses a 12.5% inset and rejects rotated pages. Handwritten numbers and ranks
+require manual entry for PDF inputs. Verify the thresholds against sample scans
+before relying on automatic decisions.
+
+```python
+from scitex_survey import correct, load_schema, read_csv, read_pdf, summarize, validate
+
+schema = load_schema("survey.yaml")
+responses = read_csv("responses.csv", schema)
+paper = read_pdf("completed.pdf", schema, response_id="paper-001")
+paper = correct(paper, "follow_up", "yes", reviewer="demo", reason="Checked the original mark")
+responses = (*responses, paper)
+issues = validate(schema, responses)
+summary = summarize(schema, responses, "follow_up")
+```
+
+The denominator is the number of valid, applicable answers for the question.
+Returned evidence includes response IDs, source locations and file hashes.
+Recorded PDF observations and human corrections are separate. The application
+using this library owns persistent review records and access to originals.
+
+MCP exposes read-only validation and summarization in its configured workspace.
+Raw source paths and identifiers in output may be sensitive. Manage access in
+the calling application. The initial package provides a Python API, CLI, MCP,
+and discoverable skills. Web integration is planned through the SciTeX SDK.
+
+See [the synthetic example](examples/01_synthetic). No external model or
+network service is used for validation, tabulation, or fixed-layout mark reading.
+
+License: AGPL-3.0-only.

@@ -1,0 +1,13 @@
+id: synthetic-workshop-preference
+version: "1"
+questions:
+  - id: session
+    kind: single
+    required: false
+    choices:
+      - code: morning
+        label: Morning
+        region: [1, 28, 74, 48, 94]
+      - code: afternoon
+        label: Afternoon
+        region: [1, 28, 43, 48, 63]

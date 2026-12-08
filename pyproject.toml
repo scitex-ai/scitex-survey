@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "scitex-survey"
+version = "0.1.0"
+description = "Validate survey responses and trace tabulations to source records."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{name = "SciTeX Inc."}]
+dependencies = ["PyYAML>=6.0"]
+
+[project.optional-dependencies]
+all = ["fastmcp>=2.0", "PyMuPDF>=1.24", "numpy>=1.26"]
+
+[dependency-groups]
+dev = ["pytest>=8", "build>=1.2", "twine>=6"]
+
+[project.scripts]
+scitex-survey = "scitex_survey._cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scitex_survey"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[project.urls]
+Repository = "https://github.com/scitex-ai/scitex-survey"
+Issues = "https://github.com/scitex-ai/scitex-survey/issues"
+
+[project.entry-points."scitex_dev.skills"]
+scitex-survey = "scitex_survey"
+
+[project.entry-points."scitex_dev.docs"]
+scitex-survey = "scitex_survey"
