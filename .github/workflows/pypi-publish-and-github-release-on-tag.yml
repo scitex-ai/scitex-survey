@@ -1,5 +1,9 @@
 name: Survey release
 
+# A pushed v* tag on a commit on main publishes: tests and the tag/version and
+# tag-on-main checks run first, then PyPI Trusted Publishing (OIDC, pypi
+# environment) and the GitHub release. workflow_dispatch with an existing tag
+# remains an optional re-run path from main.
 on:
   push:
     tags: ['v*']
@@ -42,6 +46,7 @@ jobs:
             git merge-base --is-ancestor "$release_commit" "$GITHUB_SHA"
           else
             test "$release_commit" = "$(git rev-parse "${GITHUB_SHA}^{commit}")"
+            git merge-base --is-ancestor "$release_commit" refs/remotes/origin/main
           fi
           printf 'tag=%s\ncommit=%s\n' "$RELEASE_TAG" "$release_commit" >> "$GITHUB_OUTPUT"
 
@@ -110,7 +115,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -127,7 +132,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
 
   github-release:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: [resolve, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
