@@ -1,5 +1,9 @@
 # SciTeX Survey
 
+<p align="center">
+  <a href="https://scitex.ai"><img src="https://raw.githubusercontent.com/scitex-ai/.github/7dcc33cc93d44983710e5e3b19a73853766c2483/profile/assets/scitex-icon.png" alt="SciTeX" width="80"></a>
+</p>
+
 A local Python toolkit for validating survey responses and tracing each
 tabulated answer to a CSV row or a region on the source PDF.
 
