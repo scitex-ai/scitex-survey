@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Read red, green and other coloured-pen marks: a pixel is ink when any RGB channel is dark. Black-ink fractions are unchanged.
+- Report a question whose marks were read only because of coloured ink as `color_ink` (`Mark.color_only`, `MarkObservation.color_only`, `Response.color_marked`) until a reviewer confirms it.
+- Accept `blank_threshold` and `marked_threshold` in `read_pdf`.
+
 ## 0.1.0
 
 - Validate CSV and fixed-layout PDF responses against versioned survey definitions.
