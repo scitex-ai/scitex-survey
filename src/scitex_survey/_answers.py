@@ -31,6 +31,7 @@ class MarkObservation:
     region: Region
     state: str
     ink_fraction: float
+    color_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ class Response:
     unresolved: frozenset[str] = frozenset()
     corrections: tuple[Correction, ...] = ()
     observations: dict[str, tuple[MarkObservation, ...]] = field(default_factory=dict)
+    color_marked: frozenset[str] = frozenset()
 
 
 def _source(path: Path) -> Source:
@@ -91,8 +93,20 @@ def read_csv(path: str | Path, schema: Schema) -> tuple[Response, ...]:
     return tuple(responses)
 
 
-def read_pdf(path: str | Path, schema: Schema, *, response_id: str) -> Response:
-    """Read marks in a fixed-layout PDF and flag fields requiring review."""
+def read_pdf(
+    path: str | Path,
+    schema: Schema,
+    *,
+    response_id: str,
+    blank_threshold: float | None = None,
+    marked_threshold: float | None = None,
+) -> Response:
+    """Read marks in a fixed-layout PDF and flag fields requiring review.
+
+    Thresholds left as ``None`` use the ``read_marks`` defaults. Questions
+    whose marks were read only because of coloured ink are listed in
+    ``Response.color_marked`` and validate as ``color_ink`` until corrected.
+    """
     from scitex_survey._omr import read_marks
 
     if not response_id.strip():
@@ -115,8 +129,17 @@ def read_pdf(path: str | Path, schema: Schema, *, response_id: str) -> Response:
     question_regions: dict[str, list[Region]] = {}
     observations: dict[str, list[MarkObservation]] = {}
     unresolved: set[str] = set()
+    color_marked: set[str] = set()
     try:
-        marks = read_marks(path, regions)
+        thresholds = {
+            key: value
+            for key, value in (
+                ("blank_threshold", blank_threshold),
+                ("marked_threshold", marked_threshold),
+            )
+            if value is not None
+        }
+        marks = read_marks(path, regions, **thresholds)
     except RuntimeError as error:
         raise ValueError(f"Could not read PDF: {error}") from error
     if _source(Path(path)) != source:
@@ -126,8 +149,13 @@ def read_pdf(path: str | Path, schema: Schema, *, response_id: str) -> Response:
         region = regions[mark_id]
         question_regions.setdefault(question_id, []).append(region)
         observations.setdefault(question_id, []).append(
-            MarkObservation(code, region, mark.state, mark.ink_fraction)
+            MarkObservation(
+                code, region, mark.state, mark.ink_fraction, mark.color_only
+            )
         )
+        if mark.color_only and mark.state != "blank":
+            # Coloured ink is read, but a person confirms it before tabulation.
+            color_marked.add(question_id)
         if mark.state == "marked":
             marked.setdefault(question_id, []).append(code)
         elif mark.state == "ambiguous":
@@ -148,6 +176,7 @@ def read_pdf(path: str | Path, schema: Schema, *, response_id: str) -> Response:
         },
         frozenset(unresolved),
         observations={key: tuple(values) for key, values in observations.items()},
+        color_marked=frozenset(color_marked),
     )
 
 
@@ -169,5 +198,6 @@ def correct(
         response,
         answers={**response.answers, question_id: updated},
         unresolved=response.unresolved - {question_id},
+        color_marked=response.color_marked - {question_id},
         corrections=(*response.corrections, entry),
     )
