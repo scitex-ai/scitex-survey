@@ -24,6 +24,8 @@ class Question:
     choices: tuple[Choice, ...]
     required: bool
     enabled_if: tuple[str, str] | None
+    #: The wording as printed on the form, for tables, charts and reports.
+    text: str | None = None
 
     @property
     def codes(self) -> set[str]:
@@ -35,6 +37,9 @@ class Schema:
     id: str
     version: str
     questions: tuple[Question, ...]
+    #: Ink fractions that suit this form; ``None`` leaves the defaults of ``read_marks``.
+    blank_threshold: float | None = None
+    marked_threshold: float | None = None
 
     def question(self, question_id: str) -> Question:
         for question in self.questions:
@@ -50,7 +55,7 @@ def load_schema(path: str | Path) -> Schema:
             document = yaml.safe_load(stream)
         except yaml.YAMLError as error:
             raise ValueError(f"Invalid YAML schema: {error}") from error
-    root = _mapping(document, "schema", {"id", "version", "questions"})
+    root = _mapping(document, "schema", {"id", "version", "questions", "reading"})
     questions: list[Question] = []
     for raw in _list(root.get("questions"), "questions"):
         question = _question(raw)
@@ -68,12 +73,26 @@ def load_schema(path: str | Path) -> Schema:
         _text(root.get("id"), "schema id"),
         _text(root.get("version"), "version"),
         tuple(questions),
+        *_reading(root.get("reading")),
     )
+
+
+def _reading(raw: Any) -> tuple[float | None, float | None]:
+    """``reading: {blank_threshold, marked_threshold}``: a form of ticks and circles needs lower values than filled boxes."""
+    if raw is None:
+        return None, None
+    entry = _mapping(raw, "reading", {"blank_threshold", "marked_threshold"})
+    blank, marked = entry.get("blank_threshold"), entry.get("marked_threshold")
+    if any(type(value) not in (float, int) for value in (blank, marked)) or not (
+        0 <= blank < marked <= 1
+    ):
+        raise ValueError("reading needs 0 <= blank_threshold < marked_threshold <= 1")
+    return float(blank), float(marked)
 
 
 def _question(raw: Any) -> Question:
     entry = _mapping(
-        raw, "question", {"id", "kind", "choices", "required", "enabled_if"}
+        raw, "question", {"id", "kind", "choices", "required", "enabled_if", "text"}
     )
     question_id = _text(entry.get("id"), "question id")
     kind = entry.get("kind")
@@ -101,7 +120,8 @@ def _question(raw: Any) -> Question:
             _text(value.get("question"), "condition question"),
             _text(value.get("equals"), "condition code"),
         )
-    return Question(question_id, kind, choices, required, condition)
+    text = _text(entry["text"], f"{question_id} text") if "text" in entry else None
+    return Question(question_id, kind, choices, required, condition, text)
 
 
 def _choice(raw: Any) -> Choice:

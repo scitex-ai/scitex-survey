@@ -103,7 +103,8 @@ def read_pdf(
 ) -> Response:
     """Read marks in a fixed-layout PDF and flag fields requiring review.
 
-    Thresholds left as ``None`` use the ``read_marks`` defaults. Questions
+    Thresholds left as ``None`` come from the schema's ``reading``, else from
+    the ``read_marks`` defaults. Questions
     whose marks were read only because of coloured ink are listed in
     ``Response.color_marked`` and validate as ``color_ink`` until corrected.
     """
@@ -134,6 +135,8 @@ def read_pdf(
         thresholds = {
             key: value
             for key, value in (
+                ("blank_threshold", schema.blank_threshold),
+                ("marked_threshold", schema.marked_threshold),
                 ("blank_threshold", blank_threshold),
                 ("marked_threshold", marked_threshold),
             )
