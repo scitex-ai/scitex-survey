@@ -49,6 +49,18 @@ Returned evidence includes response IDs, source locations and file hashes.
 Recorded PDF observations and human corrections are separate. The application
 using this library owns persistent review records and access to originals.
 
+When the same forms are read again, `carry_over` keeps the corrections people made.
+A correction holds while the form has the same bytes and its question the same kind,
+choices, regions and conditions; the others are returned with the reason:
+
+```python
+responses, left = carry_over(earlier, responses, earlier_schema=old_schema, schema=schema)
+png = draw_reading("completed.pdf", paper.observations["follow_up"], page=1)
+```
+
+`draw_reading` outlines the boxes a reading rests on: green for marked, grey for blank,
+orange where a person has to look.
+
 MCP exposes read-only validation and summarization in its configured workspace.
 Raw source paths and identifiers in output may be sensitive. Manage access in
 the calling application. The initial package provides a Python API, CLI, MCP,

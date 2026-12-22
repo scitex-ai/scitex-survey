@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `carry_over` applies people's corrections to a new reading of the same forms and returns every correction that no longer applies with its reason. A changed wording or another question does not cost a correction (`stale_reason`).
+- `draw_reading` shows a form's page with every measured box outlined.
+
 ## 0.2.0
 
 - Publish to PyPI when a `v*` tag on a commit on main is pushed; no manual dispatch is needed. Tests, the tag/version check and the tag-on-main check still run first; `workflow_dispatch` remains an optional re-run path.
