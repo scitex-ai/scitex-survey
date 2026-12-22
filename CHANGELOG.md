@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0
+
 - `carry_over` applies people's corrections to a new reading of the same forms and returns every correction that no longer applies with its reason. A changed wording or another question does not cost a correction (`stale_reason`).
 - `draw_reading` shows a form's page with every measured box outlined.
 
