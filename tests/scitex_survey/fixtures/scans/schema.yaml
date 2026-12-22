@@ -1,0 +1,149 @@
+# Q1-Q4 regions of the 2026-12 handwritten test sheets, shifted into the
+# 282 x 430 pt crop that starts at (70, 212) on the A4 page.
+id: scan-crop
+version: '2'
+questions:
+- id: store
+  kind: single
+  required: true
+  choices:
+  - code: supermarket
+    label: スーパー
+    region:
+    - 1
+    - 5
+    - 403
+    - 27
+    - 425
+  - code: convenience
+    label: コンビニ
+    region:
+    - 1
+    - 255
+    - 403
+    - 277
+    - 425
+  - code: drugstore
+    label: ドラッグストア
+    region:
+    - 1
+    - 5
+    - 359
+    - 27
+    - 381
+  - code: online
+    label: ネット通販
+    region:
+    - 1
+    - 255
+    - 359
+    - 277
+    - 381
+- id: frequency
+  kind: single
+  required: true
+  choices:
+  - code: daily
+    label: ほぼ毎日
+    region:
+    - 1
+    - 5
+    - 285
+    - 27
+    - 307
+  - code: few_weekly
+    label: 週に2〜3回
+    region:
+    - 1
+    - 255
+    - 285
+    - 277
+    - 307
+  - code: weekly
+    label: 週に1回
+    region:
+    - 1
+    - 5
+    - 241
+    - 27
+    - 263
+  - code: less
+    label: それ以下
+    region:
+    - 1
+    - 255
+    - 241
+    - 277
+    - 263
+- id: transport
+  kind: single
+  required: true
+  choices:
+  - code: walk_bike
+    label: 徒歩・自転車
+    region:
+    - 1
+    - 5
+    - 167
+    - 27
+    - 189
+  - code: car
+    label: 自動車
+    region:
+    - 1
+    - 255
+    - 167
+    - 277
+    - 189
+  - code: transit
+    label: バス・電車
+    region:
+    - 1
+    - 5
+    - 123
+    - 27
+    - 145
+  - code: delivery
+    label: 宅配のみ
+    region:
+    - 1
+    - 255
+    - 123
+    - 277
+    - 145
+- id: satisfaction
+  kind: single
+  required: true
+  choices:
+  - code: satisfied
+    label: 満足
+    region:
+    - 1
+    - 5
+    - 49
+    - 27
+    - 71
+  - code: rather_satisfied
+    label: やや満足
+    region:
+    - 1
+    - 255
+    - 49
+    - 277
+    - 71
+  - code: rather_dissatisfied
+    label: やや不満
+    region:
+    - 1
+    - 5
+    - 5
+    - 27
+    - 27
+  - code: dissatisfied
+    label: 不満
+    region:
+    - 1
+    - 255
+    - 5
+    - 277
+    - 27

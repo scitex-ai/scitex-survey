@@ -18,11 +18,17 @@ Use `|` between selections or ranked choices, and leave missing answers empty.
 The YAML schema identifies a survey and version and defines single, multiple,
 numeric and rank questions. An optional `enabled_if` tests a code on an earlier
 question. Quote YAML codes and the version to preserve their string forms.
+`text` on a question holds its wording as printed, for tables and charts. A form of
+ticks, strokes or circles needs lower thresholds than one of filled boxes; the form's
+schema can state them: `reading: {blank_threshold: 0.012, marked_threshold: 0.03}`.
 
 Fixed-layout PDF support reads single/multiple-choice boxes in
 `[page, x0, y0, x1, y1]` regions, with one-based pages and bottom-left PDF points.
 It classifies interior ink as marked, blank or ambiguous. The reference reader
-uses a 12.5% inset and rejects rotated pages. Handwritten numbers and ranks
+uses a 12.5% inset and rejects rotated pages. A pixel counts as ink when any
+colour channel is dark, so red, green and blue pens are read like black. A
+question read only because of coloured ink validates as `color_ink` and stays
+out of tabulation until a reviewer confirms it with `correct`. Handwritten numbers and ranks
 require manual entry for PDF inputs. Verify the thresholds against sample scans
 before relying on automatic decisions.
 

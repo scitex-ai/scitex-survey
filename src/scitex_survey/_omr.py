@@ -19,10 +19,16 @@ _DARK_PIXEL_CUTOFF = 128
 
 @dataclass(frozen=True)
 class Mark:
-    """A mark classification and the dark-pixel fraction that supports it."""
+    """A mark classification and the ink fraction that supports it.
+
+    ``color_only`` is true when the classification depends on coloured
+    ink: the same pixels judged by grayscale lightness alone would have
+    been classified differently, so the mark needs a human check.
+    """
 
     state: _MarkState
     ink_fraction: float
+    color_only: bool = False
 
 
 def read_marks(
@@ -38,10 +44,14 @@ def read_marks(
     Each region is ``(one_based_page, x0, y0, x1, y1)`` in the PDF's
     bottom-left coordinate system, in points. A 12.5% inset on each edge
     removes typical printed checkbox outlines. ``ink_fraction`` is the
-    proportion of grayscale pixels inside that inset darker than 128.
-    Fractions at or below ``blank_threshold`` mean blank, fractions at
-    or above ``marked_threshold`` mean marked, and the remainder are
-    ambiguous. Regions on rotated pages raise ``ValueError``.
+    proportion of pixels inside that inset with any RGB channel darker
+    than 128, so red, green and blue pens count like black ink; for
+    neutral (gray) pixels this equals the grayscale cutoff. Fractions at
+    or below ``blank_threshold`` mean blank, fractions at or above
+    ``marked_threshold`` mean marked, and the remainder are ambiguous.
+    ``Mark.color_only`` reports a classification that grayscale lightness
+    alone would not have reached. Regions on rotated pages raise
+    ``ValueError``.
     """
     if not isinstance(dpi, Integral) or isinstance(dpi, bool) or dpi <= 0:
         raise ValueError("dpi must be a positive integer")
@@ -83,21 +93,32 @@ def read_marks(
             inset_y = clip.height * _BORDER_INSET_FRACTION
             clip += (inset_x, inset_y, -inset_x, -inset_y)
             pixmap = page.get_pixmap(
-                dpi=int(dpi), clip=clip, colorspace=pymupdf.csGRAY, alpha=False
+                dpi=int(dpi), clip=clip, colorspace=pymupdf.csRGB, alpha=False
             )
-            pixels = np.frombuffer(pixmap.samples, dtype=np.uint8)
-            if pixels.size == 0:
+            rgb = np.frombuffer(pixmap.samples, dtype=np.uint8)
+            if rgb.size == 0:
                 raise ValueError(f"Region {region_id!r} is too small at {dpi} DPI")
-            fraction = float(np.mean(pixels < _DARK_PIXEL_CUTOFF))
-            state: _MarkState
-            if fraction >= marked_threshold:
-                state = "marked"
-            elif fraction <= blank_threshold:
-                state = "blank"
-            else:
-                state = "ambiguous"
-            marks[region_id] = Mark(state=state, ink_fraction=fraction)
+            rgb = rgb.reshape(-1, 3).astype(np.uint32)
+            # Ink of any colour absorbs strongly in at least one channel.
+            fraction = float(np.mean(rgb.min(axis=1) < _DARK_PIXEL_CUTOFF))
+            # Rec. 601 lightness, exact for neutral pixels (R == G == B).
+            lightness = (rgb @ np.array([299, 587, 114], dtype=np.uint32)) // 1000
+            gray_fraction = float(np.mean(lightness < _DARK_PIXEL_CUTOFF))
+            state = _classify(fraction, blank_threshold, marked_threshold)
+            gray_state = _classify(gray_fraction, blank_threshold, marked_threshold)
+            marks[region_id] = Mark(
+                state=state, ink_fraction=fraction, color_only=state != gray_state
+            )
     return marks
+
+
+def _classify(fraction: float, blank: float, marked: float) -> _MarkState:
+    """Classify an ink fraction against the blank and marked thresholds."""
+    if fraction >= marked:
+        return "marked"
+    if fraction <= blank:
+        return "blank"
+    return "ambiguous"
 
 
 def _validate_region(

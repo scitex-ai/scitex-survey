@@ -50,6 +50,8 @@ def _evaluate_question(
             return "outside_branch" if values else "not_applicable"
     if question.id in response.unresolved:
         return "needs_review"
+    if question.id in response.color_marked:
+        return "color_ink"
     if not values:
         return "missing"
     if question.kind == "number":
@@ -67,7 +69,9 @@ def _checked(schema: Schema, responses: Iterable[Response]) -> Iterable[Response
     for response in responses:
         if not response.id.strip() or response.id in seen:
             raise ValueError(f"Missing or duplicate response ID: {response.id!r}")
-        unknown = (response.answers.keys() | response.unresolved) - supported
+        unknown = (
+            response.answers.keys() | response.unresolved | response.color_marked
+        ) - supported
         if unknown:
             raise ValueError(
                 f"{response.id}: unknown questions {', '.join(sorted(unknown))}"
