@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0
+
 - Read answers in words. A question of kind `written` has a `region`; `read_pdf(..., read_writing=...)` gives a picture of each place with writing to a reader the caller chooses. An empty place never reaches the reader, and whatever it returns stays in review (`needs_review`) until a person confirms it. On a scan that is out of place the picture is taken straight, from where the writing is; a place that cannot be told goes to a person. `Response.written` holds what was found.
 - `correct` also takes a tuple, so that a text may contain `|`.
 
