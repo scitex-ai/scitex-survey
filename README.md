@@ -22,6 +22,11 @@ question. Quote YAML codes and the version to preserve their string forms.
 ticks, strokes or circles needs lower thresholds than one of filled boxes; the form's
 schema can state them: `reading: {blank_threshold: 0.012, marked_threshold: 0.03}`.
 
+Scans are never quite straight. If every region of a form is the outline of a printed
+box, say so with `reading: {boxes: printed}`: the reader then finds the boxes on each
+page (turned, shifted up to 6 mm, a few percent larger or smaller) and leaves a page to
+a reviewer when it cannot place them. Leave it out for forms without printed boxes.
+
 Fixed-layout PDF support reads single/multiple-choice boxes in
 `[page, x0, y0, x1, y1]` regions, with one-based pages and bottom-left PDF points.
 It classifies interior ink as marked, blank or ambiguous. The reference reader

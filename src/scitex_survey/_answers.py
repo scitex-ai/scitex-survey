@@ -142,14 +142,16 @@ def read_pdf(
             )
             if value is not None
         }
-        marks = read_marks(path, regions, **thresholds)
+        marks = read_marks(
+            path, regions, printed_boxes=schema.printed_boxes, **thresholds
+        )
     except RuntimeError as error:
         raise ValueError(f"Could not read PDF: {error}") from error
     if _source(Path(path)) != source:
         raise ValueError("PDF changed while reading its marks")
     for mark_id, mark in marks.items():
         question_id, code = keys[mark_id]
-        region = regions[mark_id]
+        region = mark.region or regions[mark_id]
         question_regions.setdefault(question_id, []).append(region)
         observations.setdefault(question_id, []).append(
             MarkObservation(

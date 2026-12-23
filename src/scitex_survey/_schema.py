@@ -40,6 +40,8 @@ class Schema:
     #: Ink fractions that suit this form; ``None`` leaves the defaults of ``read_marks``.
     blank_threshold: float | None = None
     marked_threshold: float | None = None
+    #: Every region is the outline of a printed box, so a scan can be put right by them.
+    printed_boxes: bool = False
 
     def question(self, question_id: str) -> Question:
         for question in self.questions:
@@ -77,17 +79,26 @@ def load_schema(path: str | Path) -> Schema:
     )
 
 
-def _reading(raw: Any) -> tuple[float | None, float | None]:
-    """``reading: {blank_threshold, marked_threshold}``: a form of ticks and circles needs lower values than filled boxes."""
+def _reading(raw: Any) -> tuple[float | None, float | None, bool]:
+    """``reading: {blank_threshold, marked_threshold, boxes: printed}``, all optional.
+
+    A form of ticks and circles needs lower thresholds than filled boxes.
+    ``boxes: printed`` says that every region is the outline of a printed box.
+    """
     if raw is None:
-        return None, None
-    entry = _mapping(raw, "reading", {"blank_threshold", "marked_threshold"})
+        return None, None, False
+    entry = _mapping(raw, "reading", {"blank_threshold", "marked_threshold", "boxes"})
+    if entry.get("boxes", "printed") != "printed":
+        raise ValueError("reading: boxes can only be 'printed'")
+    printed = "boxes" in entry
+    if printed and not entry.keys() & {"blank_threshold", "marked_threshold"}:
+        return None, None, True
     blank, marked = entry.get("blank_threshold"), entry.get("marked_threshold")
     if any(type(value) not in (float, int) for value in (blank, marked)) or not (
         0 <= blank < marked <= 1
     ):
         raise ValueError("reading needs 0 <= blank_threshold < marked_threshold <= 1")
-    return float(blank), float(marked)
+    return float(blank), float(marked), printed
 
 
 def _question(raw: Any) -> Question:
