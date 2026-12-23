@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0
+
 - Read scans that are turned, shifted or resized. When a schema says that its regions are printed boxes (`reading: {boxes: printed}`), the reader looks for their outlines on each page, up to 6 mm away, and measures the marks there. Before, a scan at 97 % of its size could lose an answer to an optional question without a review item. A page whose boxes cannot be placed for certain, for example one moved by a whole row, goes to a reviewer; it is never read as blank. `Mark.region` and `MarkObservation.region` give the place on the scan. Schemas without `boxes` read as before.
 
 ## 0.3.0
