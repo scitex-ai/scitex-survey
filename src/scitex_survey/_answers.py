@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -35,6 +36,19 @@ class MarkObservation:
 
 
 @dataclass(frozen=True)
+class WrittenObservation:
+    """The place for writing as found on the sheet.
+
+    ``state`` is ``blank``, ``written``, or ``unplaced`` when the place could
+    not be told on a scan. ``ink`` is the inked area in square points.
+    """
+
+    region: Region
+    state: str
+    ink: float
+
+
+@dataclass(frozen=True)
 class Response:
     id: str
     answers: dict[str, tuple[str, ...]]
@@ -44,6 +58,7 @@ class Response:
     corrections: tuple[Correction, ...] = ()
     observations: dict[str, tuple[MarkObservation, ...]] = field(default_factory=dict)
     color_marked: frozenset[str] = frozenset()
+    written: dict[str, WrittenObservation] = field(default_factory=dict)
 
 
 def _source(path: Path) -> Source:
@@ -64,6 +79,7 @@ def read_csv(path: str | Path, schema: Schema) -> tuple[Response, ...]:
     path = Path(path)
     source = _source(path)
     expected = {"response_id", *(question.id for question in schema.questions)}
+    written = {item.id for item in schema.questions if item.kind == "written"}
     responses: list[Response] = []
     seen: set[str] = set()
     with path.open(encoding="utf-8-sig", newline="") as stream:
@@ -84,7 +100,12 @@ def read_csv(path: str | Path, schema: Schema) -> tuple[Response, ...]:
                     f"Missing or duplicate response_id near line {reader.line_num}"
                 )
             seen.add(response_id)
-            values = {key: _value(value) for key, value in row.items()}
+            values = {
+                key: tuple(filter(None, [value.strip()]))
+                if key in written
+                else _value(value)
+                for key, value in row.items()
+            }
             responses.append(
                 Response(response_id, values, replace(source, row=reader.line_num))
             )
@@ -100,6 +121,7 @@ def read_pdf(
     response_id: str,
     blank_threshold: float | None = None,
     marked_threshold: float | None = None,
+    read_writing: Callable[[bytes], str] | None = None,
 ) -> Response:
     """Read marks in a fixed-layout PDF and flag fields requiring review.
 
@@ -107,8 +129,16 @@ def read_pdf(
     the ``read_marks`` defaults. Questions
     whose marks were read only because of coloured ink are listed in
     ``Response.color_marked`` and validate as ``color_ink`` until corrected.
+
+    A ``written`` question is answered in words. Its place is measured, and an
+    empty one is an empty answer: it is never given to ``read_writing``. That
+    function gets the picture of a place with writing (PNG) and returns the
+    text; this package has none of its own. Whatever it returns validates as
+    ``needs_review`` until a person has confirmed it with :func:`correct`, and
+    so does writing without a reader, and a place that cannot be told on a scan.
     """
     from scitex_survey._omr import read_marks
+    from scitex_survey._written import read_areas
 
     if not response_id.strip():
         raise ValueError("response_id cannot be empty")
@@ -123,8 +153,11 @@ def read_pdf(
                 mark_id = str(len(regions))
                 regions[mark_id] = choice.region
                 keys[mark_id] = (question.id, choice.code)
-    if not regions:
-        raise ValueError("Schema has no PDF regions for single or multiple choices")
+    places = {
+        item.id: item.region for item in schema.questions if item.region is not None
+    }
+    if not regions and not places:
+        raise ValueError("Schema has no PDF regions for its questions")
 
     marked: dict[str, list[str]] = {}
     question_regions: dict[str, list[Region]] = {}
@@ -145,6 +178,10 @@ def read_pdf(
         marks = read_marks(
             path, regions, printed_boxes=schema.printed_boxes, **thresholds
         )
+        found = None
+        if schema.printed_boxes:
+            found = [(regions[key], mark.region) for key, mark in marks.items()]
+        areas = read_areas(path, places, found) if places else {}
     except RuntimeError as error:
         raise ValueError(f"Could not read PDF: {error}") from error
     if _source(Path(path)) != source:
@@ -166,7 +203,20 @@ def read_pdf(
         elif mark.state == "ambiguous":
             unresolved.add(question_id)
 
+    written: dict[str, WrittenObservation] = {}
+    for question_id, area in areas.items():
+        written[question_id] = WrittenObservation(area.region, area.state, area.ink)
+        question_regions[question_id] = [area.region]
+        if area.state == "blank":
+            continue
+        unresolved.add(question_id)
+        if area.state == "written" and read_writing is not None:
+            if text := read_writing(area.picture).strip():
+                marked[question_id] = [text]
+
     for question in schema.questions:
+        if question.id in areas:
+            continue
         if question.kind not in ("single", "multiple") or any(
             choice.region is None for choice in question.choices
         ):
@@ -182,16 +232,26 @@ def read_pdf(
         frozenset(unresolved),
         observations={key: tuple(values) for key, values in observations.items()},
         color_marked=frozenset(color_marked),
+        written=written,
     )
 
 
 def correct(
-    response: Response, question_id: str, value: str, *, reviewer: str, reason: str
+    response: Response,
+    question_id: str,
+    value: str | tuple[str, ...],
+    *,
+    reviewer: str,
+    reason: str,
 ) -> Response:
-    """Return a new response with an appended correction record."""
+    """Return a new response with an appended correction record.
+
+    A string holds the answers separated by ``|``. A tuple is taken as it is:
+    use ``(text,)`` for a written answer, and ``()`` for one with nothing in it.
+    """
     if not question_id.strip() or not reviewer.strip() or not reason.strip():
         raise ValueError("Question ID, reviewer and reason are required")
-    updated = _value(value)
+    updated = _value(value) if isinstance(value, str) else tuple(value)
     entry = Correction(
         question_id,
         response.answers.get(question_id, ()),

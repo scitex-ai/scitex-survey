@@ -54,6 +54,8 @@ def _evaluate_question(
         return "color_ink"
     if not values:
         return "missing"
+    if question.kind == "written":
+        return "valid"
     if question.kind == "number":
         return "valid" if _numeric(values) else "invalid_number"
     if len(values) != 1 and question.kind == "single":
