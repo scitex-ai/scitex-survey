@@ -26,6 +26,8 @@ class Question:
     enabled_if: tuple[str, str] | None
     #: The wording as printed on the form, for tables, charts and reports.
     text: str | None = None
+    #: The place for writing of a ``written`` question.
+    region: Region | None = None
 
     @property
     def codes(self) -> set[str]:
@@ -103,18 +105,21 @@ def _reading(raw: Any) -> tuple[float | None, float | None, bool]:
 
 def _question(raw: Any) -> Question:
     entry = _mapping(
-        raw, "question", {"id", "kind", "choices", "required", "enabled_if", "text"}
+        raw,
+        "question",
+        {"id", "kind", "choices", "required", "enabled_if", "text", "region"},
     )
     question_id = _text(entry.get("id"), "question id")
     kind = entry.get("kind")
-    if kind not in ("single", "multiple", "number", "rank"):
+    if kind not in ("single", "multiple", "number", "rank", "written"):
         raise ValueError(f"{question_id}: unknown question kind {kind!r}")
-    required = entry.get("required", True)
+    # A remark is optional unless the form says otherwise.
+    required = entry.get("required", kind != "written")
     if not isinstance(required, bool):
         raise TypeError(f"{question_id}: required must be a boolean")
     choices = (
         ()
-        if kind == "number"
+        if kind in ("number", "written")
         else tuple(
             _choice(item)
             for item in _list(entry.get("choices"), f"{question_id} choices")
@@ -122,6 +127,10 @@ def _question(raw: Any) -> Question:
     )
     if kind == "number" and "choices" in entry:
         raise ValueError(f"{question_id}: numeric questions do not have choices")
+    if kind == "written" and "choices" in entry:
+        raise ValueError(f"{question_id}: written questions do not have choices")
+    if kind != "written" and "region" in entry:
+        raise ValueError(f"{question_id}: only a written question has its own region")
     if len({choice.code for choice in choices}) != len(choices):
         raise ValueError(f"{question_id}: duplicate choice codes")
     condition = None
@@ -132,7 +141,8 @@ def _question(raw: Any) -> Question:
             _text(value.get("equals"), "condition code"),
         )
     text = _text(entry["text"], f"{question_id} text") if "text" in entry else None
-    return Question(question_id, kind, choices, required, condition, text)
+    region = _region(entry["region"]) if "region" in entry else None
+    return Question(question_id, kind, choices, required, condition, text, region)
 
 
 def _choice(raw: Any) -> Choice:

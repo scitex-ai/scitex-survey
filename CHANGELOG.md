@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Read answers in words. A question of kind `written` has a `region`; `read_pdf(..., read_writing=...)` gives a picture of each place with writing to a reader the caller chooses. An empty place never reaches the reader, and whatever it returns stays in review (`needs_review`) until a person confirms it. On a scan that is out of place the picture is taken straight, from where the writing is; a place that cannot be told goes to a person. `Response.written` holds what was found.
+- `correct` also takes a tuple, so that a text may contain `|`.
+
 ## 0.4.0
 
 - Read scans that are turned, shifted or resized. When a schema says that its regions are printed boxes (`reading: {boxes: printed}`), the reader looks for their outlines on each page, up to 6 mm away, and measures the marks there. Before, a scan at 97 % of its size could lose an answer to an optional question without a review item. A page whose boxes cannot be placed for certain, for example one moved by a whole row, goes to a reviewer; it is never read as blank. `Mark.region` and `MarkObservation.region` give the place on the scan. Schemas without `boxes` read as before.

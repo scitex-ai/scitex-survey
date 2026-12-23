@@ -27,6 +27,24 @@ box, say so with `reading: {boxes: printed}`: the reader then finds the boxes on
 page (turned, shifted up to 6 mm, a few percent larger or smaller) and leaves a page to
 a reviewer when it cannot place them. Leave it out for forms without printed boxes.
 
+A question of kind `written` is answered in words. Give its place as `region` and leave out
+the printed question, since any ink there counts as writing:
+
+```yaml
+  - id: remarks
+    kind: written
+    text: Anything else you want to tell us
+    region: [2, 60, 90, 535, 240]
+```
+
+An empty place is an empty answer. For a place with writing, pass a reader of your choice:
+`read_pdf(path, schema, response_id="S01", read_writing=my_reader)`. It gets a PNG picture
+of the place, straightened when the form has `boxes: printed`, and returns the text. The
+package has no reader of its own and sends nothing anywhere. What was read stays in review
+until a person confirms it: `correct(response, "remarks", (text,), reviewer=..., reason=...)`.
+With `boxes: printed`, the page needs at least two boxes to tell where the place is on a
+scan; otherwise it goes to a person unread.
+
 Fixed-layout PDF support reads single/multiple-choice boxes in
 `[page, x0, y0, x1, y1]` regions, with one-based pages and bottom-left PDF points.
 It classifies interior ink as marked, blank or ambiguous. The reference reader

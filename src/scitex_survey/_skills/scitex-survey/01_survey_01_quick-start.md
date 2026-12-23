@@ -15,5 +15,11 @@ boxes and correct them through the Python API with a reviewer and reason.
 Coloured-pen marks are read but reported as `color_ink`; confirm them the
 same way before they count.
 
+For answers in words, use a question of kind `written` with one `region`, and
+pass `read_writing` to `read_pdf`: a function that gets a PNG picture and returns
+the text. Answers on paper are often confidential, so choose a reader that may see
+them. Tell people that text read this way is unconfirmed until someone has
+compared it with the original; never fill in an empty answer.
+
 The share for a multiple-choice question uses valid respondents as its
 denominator. The ranked distribution also reports counts by position.
