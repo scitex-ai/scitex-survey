@@ -24,11 +24,14 @@ class Mark:
     ``color_only`` is true when the classification depends on coloured
     ink: the same pixels judged by grayscale lightness alone would have
     been classified differently, so the mark needs a human check.
+    ``region`` is where the mark was measured when printed boxes were looked
+    for (``read_marks(printed_boxes=True)``); it is ``None`` otherwise.
     """
 
     state: _MarkState
     ink_fraction: float
     color_only: bool = False
+    region: _Region | None = None
 
 
 def read_marks(
@@ -38,6 +41,7 @@ def read_marks(
     dpi: int = 144,
     marked_threshold: float = 0.22,
     blank_threshold: float = 0.10,
+    printed_boxes: bool = False,
 ) -> dict[str, Mark]:
     """Measure mark ink in named regions of an unrotated PDF.
 
@@ -52,6 +56,11 @@ def read_marks(
     ``Mark.color_only`` reports a classification that grayscale lightness
     alone would not have reached. Regions on rotated pages raise
     ``ValueError``.
+
+    With ``printed_boxes`` every region is the outline of a printed box, and it
+    is looked for on the page first, up to 6 mm away: scans are a little turned,
+    shifted and resized. When the outlines of a page cannot be found, all its
+    marks are ``ambiguous``, never blank.
     """
     if not isinstance(dpi, Integral) or isinstance(dpi, bool) or dpi <= 0:
         raise ValueError("dpi must be a positive integer")
@@ -76,6 +85,7 @@ def read_marks(
     with pymupdf.open(pdf_path) as document:
         if not document.is_pdf:
             raise ValueError("Reading PDF marks requires a PDF document")
+        seen = _seen(document, regions) if printed_boxes else {}
         for region_id, region in regions.items():
             page_number, rect = _validate_region(region_id, region, len(document))
             page = document.load_page(page_number - 1)
@@ -84,6 +94,9 @@ def read_marks(
                     f"Region {region_id!r} uses rotated page {page_number}"
                 )
             clip = pymupdf.Rect(rect) * page.transformation_matrix
+            where = seen.get(region_id)
+            if where is not None:
+                clip = pymupdf.Rect(where)
             if not page.rect.contains(clip):
                 raise ValueError(
                     f"Region {region_id!r} is outside the visible page {page_number}"
@@ -105,11 +118,52 @@ def read_marks(
             lightness = (rgb @ np.array([299, 587, 114], dtype=np.uint32)) // 1000
             gray_fraction = float(np.mean(lightness < _DARK_PIXEL_CUTOFF))
             state = _classify(fraction, blank_threshold, marked_threshold)
+            if printed_boxes and where is None:
+                marks[region_id] = Mark(state="ambiguous", ink_fraction=fraction)
+                continue
             gray_state = _classify(gray_fraction, blank_threshold, marked_threshold)
             marks[region_id] = Mark(
-                state=state, ink_fraction=fraction, color_only=state != gray_state
+                state=state,
+                ink_fraction=fraction,
+                color_only=state != gray_state,
+                region=None if where is None else _back(page, page_number, where),
             )
     return marks
+
+
+def _seen(document, regions: Mapping[str, _Region]) -> dict[str, tuple]:
+    """Region id -> its printed box on the page, from the top left; pages that cannot be placed are left out."""
+    import numpy as np
+    import pymupdf
+
+    from scitex_survey._boxes import find_boxes
+
+    pages: dict[int, dict[str, tuple]] = {}
+    for region_id, region in regions.items():
+        number, rect = _validate_region(region_id, region, len(document))
+        page = document.load_page(number - 1)
+        if not page.rotation:
+            place = tuple(pymupdf.Rect(rect) * page.transformation_matrix)
+            pages.setdefault(number, {})[region_id] = place
+    seen: dict[str, tuple] = {}
+    for number, boxes in pages.items():
+        page = document.load_page(number - 1)
+        picture = page.get_pixmap(dpi=144, colorspace=pymupdf.csRGB, alpha=False)
+        rgb = np.frombuffer(picture.samples, dtype=np.uint8)
+        rgb = rgb.reshape(picture.height, picture.width, 3)
+        found = find_boxes(rgb.min(axis=2), 2.0, list(boxes.values()))
+        for region_id, place in zip(boxes, found or ()):
+            if page.rect.contains(pymupdf.Rect(place)):
+                seen[region_id] = place
+    return seen
+
+
+def _back(page, number: int, place: tuple) -> _Region:
+    """A place from the top left as a region of the PDF (from the bottom left)."""
+    import pymupdf
+
+    rect = pymupdf.Rect(place) * ~page.transformation_matrix
+    return (number, *(round(value, 2) for value in tuple(rect)))
 
 
 def _classify(fraction: float, blank: float, marked: float) -> _MarkState:
