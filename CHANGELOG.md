@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.1
+
 - A question that would count as unanswered goes to a person when one of its boxes
   has clearly more ink than the others: with the thresholds of filled boxes, a
   pen tick (3 to 10 % ink) was read as blank and the answer was lost silently.

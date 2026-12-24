@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-survey"
-version = "0.5.0"
+version = "0.5.1"
 description = "Validate survey responses and trace tabulations to source records."
 readme = "README.md"
 requires-python = ">=3.10"
