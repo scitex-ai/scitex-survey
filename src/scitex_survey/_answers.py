@@ -114,6 +114,24 @@ def read_csv(path: str | Path, schema: Schema) -> tuple[Response, ...]:
     return tuple(responses)
 
 
+#: Ink that is no speck: a pen tick or a thin circle fills 3 to 10 % of a box.
+_FAINT = 0.02
+
+
+def _stands_out(boxes: list[MarkObservation]) -> MarkObservation | None:
+    """The one box of an unanswered question that has clearly more ink than the others.
+
+    A tick is far lighter than a filled box. Read with the thresholds of filled boxes
+    it is "blank", and the answer would be lost without a word.
+    """
+    if len(boxes) < 2 or any(box.state != "blank" for box in boxes):
+        return None
+    *_, second, most = sorted(boxes, key=lambda box: box.ink_fraction)
+    if most.ink_fraction < _FAINT or most.ink_fraction < 2 * second.ink_fraction:
+        return None
+    return most
+
+
 def read_pdf(
     path: str | Path,
     schema: Schema,
@@ -201,6 +219,11 @@ def read_pdf(
         if mark.state == "marked":
             marked.setdefault(question_id, []).append(code)
         elif mark.state == "ambiguous":
+            unresolved.add(question_id)
+
+    for question_id, boxes in observations.items():
+        if (box := _stands_out(boxes)) is not None:
+            boxes[boxes.index(box)] = replace(box, state="ambiguous")
             unresolved.add(question_id)
 
     written: dict[str, WrittenObservation] = {}

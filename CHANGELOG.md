@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A question that would count as unanswered goes to a person when one of its boxes
+  has clearly more ink than the others: with the thresholds of filled boxes, a
+  pen tick (3 to 10 % ink) was read as blank and the answer was lost silently.
+  Forms of ticks and circles still read best with their own `reading` thresholds.
+
 ## 0.5.0
 
 - Read answers in words. A question of kind `written` has a `region`; `read_pdf(..., read_writing=...)` gives a picture of each place with writing to a reader the caller chooses. An empty place never reaches the reader, and whatever it returns stays in review (`needs_review`) until a person confirms it. On a scan that is out of place the picture is taken straight, from where the writing is; a place that cannot be told goes to a person. `Response.written` holds what was found.
