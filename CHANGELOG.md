@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.2
+
 - No light tick is lost without a word any more. 0.5.1 sent a question to a person when exactly
   one of its boxes stood out. Two light ticks, or a light one beside a strong one where several
   answers are asked for, still counted as blank. Now every box with ink goes to a person when the
