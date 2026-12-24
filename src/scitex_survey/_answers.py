@@ -118,18 +118,29 @@ def read_csv(path: str | Path, schema: Schema) -> tuple[Response, ...]:
 _FAINT = 0.02
 
 
-def _stands_out(boxes: list[MarkObservation]) -> MarkObservation | None:
-    """The one box of an unanswered question that has clearly more ink than the others.
+def _light_marks(
+    boxes: list[MarkObservation], several: bool, clean: bool
+) -> list[MarkObservation]:
+    """The "blank" boxes of a question that hold ink: a person looks at them.
 
     A tick is far lighter than a filled box. Read with the thresholds of filled boxes
     it is "blank", and the answer would be lost without a word.
+
+    ``clean``: this sheet has boxes without any ink, so ink in a box was put there by
+    somebody. Otherwise something is printed in every box, and only those count that have
+    clearly more than all the others. Where one answer is asked for (not ``several``), a
+    box read as marked wins over a light stroke beside it.
     """
-    if len(boxes) < 2 or any(box.state != "blank" for box in boxes):
-        return None
-    *_, second, most = sorted(boxes, key=lambda box: box.ink_fraction)
-    if most.ink_fraction < _FAINT or most.ink_fraction < 2 * second.ink_fraction:
-        return None
-    return most
+    if not several and any(box.state != "blank" for box in boxes):
+        return []
+    inky = [box for box in boxes if box.state == "blank" and box.ink_fraction >= _FAINT]
+    if clean or not inky:
+        return inky
+    ordered = sorted(boxes, key=lambda box: box.ink_fraction)
+    for less, more in zip(ordered, ordered[1:]):
+        if more.ink_fraction >= max(_FAINT, 2 * less.ink_fraction):
+            return [box for box in inky if box.ink_fraction >= more.ink_fraction]
+    return []
 
 
 def read_pdf(
@@ -221,8 +232,12 @@ def read_pdf(
         elif mark.state == "ambiguous":
             unresolved.add(question_id)
 
+    several = {item.id for item in schema.questions if item.kind == "multiple"}
+    clean = any(
+        box.ink_fraction < _FAINT / 4 for boxes in observations.values() for box in boxes
+    )
     for question_id, boxes in observations.items():
-        if (box := _stands_out(boxes)) is not None:
+        for box in _light_marks(boxes, question_id in several, clean):
             boxes[boxes.index(box)] = replace(box, state="ambiguous")
             unresolved.add(question_id)
 
