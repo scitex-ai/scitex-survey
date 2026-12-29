@@ -9,6 +9,41 @@ tabulated answer to a CSV row or a region on the source PDF.
 
 ## Quick start
 
+### Try it first
+
+Check one invented survey response against a small form definition.
+
+```bash
+pip install scitex-survey
+```
+
+Copy this into `example.py` and run `python example.py`.
+
+```python
+from pathlib import Path
+
+from scitex_survey import load_schema, read_csv, validate
+
+Path("survey.yaml").write_text(
+    'id: practice\nversion: "1"\nquestions:\n  - id: minutes\n    kind: number\n',
+    encoding="utf-8",
+)
+Path("responses.csv").write_text("response_id,minutes\nexample-1,12\n", encoding="utf-8")
+schema = load_schema("survey.yaml")
+responses = read_csv("responses.csv", schema)
+print(f"Responses: {len(responses)}")
+print(f"Validation issues: {len(validate(schema, responses))}")
+```
+
+It prints:
+
+```text
+Responses: 1
+Validation issues: 0
+```
+
+Tested with 0.5.2.
+
 ```bash
 pip install 'scitex-survey[all]'
 scitex-survey validate survey.yaml --csv responses.csv
